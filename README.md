@@ -46,7 +46,7 @@ macOS and Linux platforms; no separate Cairo installation is needed.
 | `-o`, `--output FILE\|DIR` | PNG file or existing directory. A directory keeps the input filename for PNG inputs; other extensions become `.png`. Default: `<input-stem>-circle.png` beside each input. Multiple inputs require an existing directory when `-o` is supplied. Parent must exist. |
 | `-b`, `--background COLOR` | When omitted: reuse the innermost excluded background color; transparency becomes white. With a mask, defaults to white. Override with a Pillow color name, hex color, or `transparent`. |
 | `--background-layers 1\|2` | Number of backgrounds to exclude, outside inward; default **1**. Use **2** for a colored circle/tile inside transparency or corner background. Cannot combine 2 with an explicit source background or mask. |
-| `--min-size N` | Nonnegative minimum output side length in pixels; default **256**. Use `0` to disable the floor. Adds background padding without resizing artwork. |
+| `--min-size N` | Nonnegative minimum output side length in pixels; default **256**. Use `0` to disable the floor. SVGs rerender larger to meet the fitted minimum; raster inputs and SVGs with bitmap masks receive padding. |
 | `--margin N` | Nonnegative integer minimum clearance from content to the **circle**, in output pixels; default 0. |
 | `--source-background COLOR` | Explicit opaque source background color; overrides automatic detection. |
 | `--tolerance N` | Maximum difference in any RGB channel from source background, 0–255; default 8 for automatic detection, otherwise 0. Applies to explicit or inferred source color. Only 0 is allowed with a mask. |
@@ -66,10 +66,20 @@ transparency are preserved. Dimensions come from the SVG renderer, including
 from vectors at the target resolution, never enlarged from a small bitmap.
 
 The resulting pixels use the same background layers, circle fitting, margins,
-and PNG output as raster inputs. `--min-size` still controls the final square
-canvas, not SVG rendering resolution. Removing backgrounds may produce a final
-image smaller than 1024 pixels. Masks must match the rendered SVG dimensions;
-`-v` reports these as `SVG rendered`.
+and PNG output as raster inputs. If the tight circle fit is smaller than
+`--min-size`, the SVG is rendered again at a higher resolution until the fitted
+output reaches that minimum. Background detection is repeated on the new render.
+Explicit `--margin` remains in output pixels and counts toward the minimum;
+only the artwork scales. Existing larger renders are never reduced. Pixel rounding
+and changes in antialiasing can put the final size slightly above the minimum.
+`--min-size 0` disables this extra enlargement; the initial 1024-pixel rendering
+floor still applies. After background removal, output may be smaller than 1024.
+
+With `--mask`, rendering stays at its initial resolution and the minimum uses
+padding, because a bitmap mask is tied to that pixel grid. Masks must match the
+initial rendered SVG dimensions. `-v` reports each rendering as `SVG rendered`.
+For example, `-i logo.svg --min-size 1200` enlarges the vectors as needed for a
+tightly fitted output of at least 1200 pixels, rather than adding empty space.
 
 SVG is converted to a static raster image, not preserved as vector output.
 Rendering follows resvg's supported SVG features, not a browser: scripts and
@@ -267,8 +277,9 @@ side; it does not search every possible whole-pixel placement.
 The canvas side is at least `--min-size` (default **256 pixels**) and large enough
 for the foreground plus radial margin. The original image dimensions do not set
 a lower bound: excess background on large inputs can be discarded. Small artwork
-receives additional background padding, not enlargement; large artwork is never
-shrunk to meet the minimum. Use `--min-size 0` for a tight fit without a size floor,
+in raster inputs receives additional background padding, not enlargement. SVGs
+without a bitmap mask rerender larger to meet the fitted minimum. Large artwork
+is never shrunk to meet the minimum. Use `--min-size 0` for a tight fit without a size floor,
 or another nonnegative integer to choose a different floor. Whole-pixel placement
 can require an extra pixel even when the requested minimum would otherwise fit.
 
@@ -389,6 +400,10 @@ fixture and renderer, minimum and larger dimensions, aspect ratios, physical
 units, transparency, direct vector rendering, background layers, mixed-format
 batches, preview output, and invalid SVG errors. These tests run in the full
 suite and GitHub Actions. No company artwork is included.
+
+`tests/test_svg_min_size.py` checks SVG enlargement after background removal,
+fixed pixel margins, circle clearance, preview dimensions, no downscaling, and
+unchanged raster pixels and bitmap-mask alignment.
 
 `tests/test_min_size.py` checks the 256-pixel default, custom and disabled floors,
 large padded inputs, artwork or margins exceeding the floor, exact pixel

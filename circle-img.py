@@ -195,7 +195,7 @@ def color(value):
 SVG_MIN_SIDE = 1024
 
 
-def load_svg(path):
+def load_svg(path, min_side=SVG_MIN_SIDE):
     """Render at intrinsic size, rerendering small vectors at the minimum size.
 
     Let the SVG engine resolve viewBox, CSS units and aspect ratio. The first
@@ -211,10 +211,10 @@ def load_svg(path):
         data = resvg_py.svg_to_bytes(**options)
         with Image.open(io.BytesIO(data)) as initial:
             width, height = initial.size
-            if max(width, height) >= SVG_MIN_SIDE:
+            if max(width, height) >= min_side:
                 return initial.convert('RGBA'), {}
         dimension = 'width' if width >= height else 'height'
-        data = resvg_py.svg_to_bytes(**options, **{dimension: SVG_MIN_SIDE})
+        data = resvg_py.svg_to_bytes(**options, **{dimension: min_side})
         with Image.open(io.BytesIO(data)) as rendered:
             return rendered.convert('RGBA'), {}
     except ValueError as exc:
@@ -732,7 +732,7 @@ def parser(reporter=None):
     p = OperationalParser(
         description=__doc__, reporter=reporter,
         epilog=f'Output is a square lossless PNG; only --preview applies a circular crop. '
-               f'SVG inputs render at least {SVG_MIN_SIDE}px on the longer side, preserving proportions and larger sizes. '
+               f'SVG inputs render at least {SVG_MIN_SIDE}px on the longer side, preserving proportions and larger sizes; --min-size can increase SVG rendering further. '
                f'Interactive stderr shows progress, with elapsed time from {Reporter.ELAPSED_DELAY:g}s; '
                f'completion durations appear from {Reporter.DURATION_THRESHOLD:g}s. '
                'Redirected output has no animation. See README.md for detection limits and examples.')
@@ -746,7 +746,7 @@ def parser(reporter=None):
                    help='backgrounds to exclude, outside inward (default: 1); 2 also excludes an inner flat tile or circle; 2 cannot be combined with --source-background or --mask')
     p.add_argument('--margin', type=int, default=0, help='nonnegative clearance between content and circular crop, in pixels (default: 0)')
     p.add_argument('--min-size', type=int, default=256,
-                   help='minimum output side in pixels; 0 disables the floor (default: 256); no artwork resizing')
+                   help='minimum output side in pixels (default: 256; 0 disables); SVGs rerender larger, raster inputs and fixed masks get padding')
     group = p.add_mutually_exclusive_group()
     group.add_argument('--source-background', metavar='COLOR', help='explicit opaque source color to remove from the border; overrides automatic detection; exclusive with --mask and --background-layers 2')
     group.add_argument('--mask', type=Path, metavar='FILE', help='single-frame grayscale mask matching oriented raster or rendered SVG size; white retains, black removes, gray reduces original alpha; applies to every input')
@@ -792,6 +792,46 @@ def plan_outputs(args):
     return plans
 
 
+def detect_artwork(image, mask, args, reporter):
+    if args.source_background is not None or mask is not None:
+        action = ('Applying foreground mask', 'Applied foreground mask') if mask is not None else (
+            'Removing selected background', 'Removed selected background')
+        with reporter.stage(*action):
+            artwork, method = foreground(image, args.source_background, args.tolerance, mask)
+            detected_background = color(args.source_background) if args.source_background else (255,255,255,255)
+        reporter.detail(f'background: {method}')
+    else:
+        artwork, detected_background, method = layered_foreground(
+            image, args.background_layers, args.tolerance, reporter=reporter)
+    return artwork, detected_background
+
+
+def grow_svg(source, image, artwork, detected_background, args, reporter):
+    """Meet the output floor by rerendering vectors, keeping margin in output pixels.
+
+    Background detection is repeated because antialiasing and fringe thresholds
+    operate on rendered pixels. Measure the tight layout again after each render;
+    whole-pixel geometry can require a small upward correction. Never downscale.
+    """
+    for attempt in range(8):
+        _, tight_side, _ = layout(artwork, args.margin, 0)
+        if tight_side >= args.min_size:
+            return image, artwork, detected_background
+        current = max(image.size)
+        target = max(current+1, math.ceil(current *
+                     (args.min_size-2*args.margin)/(tight_side-2*args.margin)))
+        with reporter.stage('Rerendering SVG for minimum size', 'Rerendered SVG'):
+            image, _ = load_svg(source, target)
+        reporter.detail(f'SVG rendered: {image.width} × {image.height}; '
+                        f'target fitted minimum: {args.min_size}px')
+        artwork, detected_background = detect_artwork(image, None, args, reporter)
+    # Do not silently fall back to the extra padding this operation avoids.
+    _, tight_side, _ = layout(artwork, args.margin, 0)
+    if tight_side < args.min_size:
+        raise ValueError('SVG sizing did not converge after 8 renders; use --min-size 0 or a fixed mask')
+    return image, artwork, detected_background
+
+
 def process_image(source, destinations, args, background, reporter):
     started = reporter.monotonic()
     output = destinations[0]
@@ -810,16 +850,12 @@ def process_image(source, destinations, args, background, reporter):
                 mask = ImageOps.exif_transpose(supplied).copy()
     source_label = 'SVG rendered' if source.suffix.lower() == '.svg' else 'original'
     reporter.detail(f'{source_label}: {image.width} × {image.height}; destination: {output}')
-    if args.source_background is not None or mask is not None:
-        action = ('Applying foreground mask', 'Applied foreground mask') if mask is not None else (
-            'Removing selected background', 'Removed selected background')
-        with reporter.stage(*action):
-            artwork, method = foreground(image, args.source_background, args.tolerance, mask)
-            detected_background = color(args.source_background) if args.source_background else (255,255,255,255)
-        reporter.detail(f'background: {method}')
-    else:
-        artwork, detected_background, method = layered_foreground(
-            image, args.background_layers, args.tolerance, reporter=reporter)
+    artwork, detected_background = detect_artwork(image, mask, args, reporter)
+    if source.suffix.lower() == '.svg' and mask is None:
+        image, artwork, detected_background = grow_svg(
+            source, image, artwork, detected_background, args, reporter)
+    elif source.suffix.lower() == '.svg' and mask is not None:
+        reporter.detail('SVG mask fixes rendering resolution; minimum size uses padding')
     automatic = background is None
     if automatic:
         background = detected_background
