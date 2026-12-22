@@ -248,6 +248,10 @@ foreground is an error. The script does not silently fall back to one layer.
 
 ### Advanced overrides
 
+If the script reports an ambiguous background, specify the existing color with
+`--source-background white` or supply a grayscale mask with `--mask mask.png`.
+The `-b` option sets the output color and cannot resolve detection errors.
+
 - `--source-background COLOR` explicitly selects one opaque source color to
   remove from the rectangular border, overriding alpha-based detection. With
   automatic output color, that selected color is reused. Its default tolerance

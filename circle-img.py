@@ -239,6 +239,9 @@ def load_image(path):
         return oriented.convert('RGBA'), dict(source.info)
 
 
+BACKGROUND_HINT = 'use --source-background COLOR or --mask FILE'
+
+
 def foreground(image, source_background=None, tolerance=0, mask=None):
     """Return straight-alpha foreground; infer only a consistent border color."""
     result = image.copy()
@@ -270,7 +273,7 @@ def foreground(image, source_background=None, tolerance=0, mask=None):
         return max(abs(pixels[x, y][c] - candidate[c]) for c in range(3)) <= tolerance
 
     if source_background is None and sum(matches(x, y) for x, y in border) / len(border) < .95:
-        raise ValueError('ambiguous background: supply --source-background or --mask')
+        raise ValueError(f'ambiguous background: {BACKGROUND_HINT}')
     alpha = result.getchannel('A')
     ap = alpha.load()
     seen = bytearray(w * h)
@@ -306,7 +309,7 @@ def edge_foreground(image, tolerance, *, outer_only=False):
     pixels = image.load()
 
     def reject(reason):
-        raise ValueError(f'ambiguous edge background: {reason}; use an explicit color or --mask')
+        raise ValueError(f'ambiguous background: {reason}; {BACKGROUND_HINT}')
 
     def distance(a, b):
         return max(abs(a[c] - b[c]) for c in range(3))
@@ -546,10 +549,7 @@ def outer_background(image, tolerance):
         try:
             artwork, method = foreground(image, tolerance=tolerance)
         except ValueError:
-            try:
-                artwork, background, method = edge_foreground(image, tolerance, outer_only=True)
-            except ValueError as exc:
-                raise ValueError(f'ambiguous background: {exc}') from exc
+            artwork, background, method = edge_foreground(image, tolerance, outer_only=True)
         else:
             w,h = image.size
             pixels = image.load()

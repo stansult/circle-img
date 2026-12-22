@@ -182,7 +182,9 @@ class CLITests(unittest.TestCase):
         self.source = bad
         result = self.cli(original_good, success=False)
         self.assertIn(str(bad), result.stderr)
-        self.assertIn('ambiguous background', result.stderr)
+        self.assertIn('ambiguous background: image is too small to sample four edges', result.stderr)
+        self.assertIn('use --source-background COLOR or --mask FILE', result.stderr)
+        self.assertEqual(result.stderr.count('ambiguous '), 1)
         self.assertTrue((self.directory / 'logo-circle.png').is_file())
         self.assertFalse((self.directory / 'ambiguous-circle.png').exists())
 

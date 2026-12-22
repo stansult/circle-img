@@ -85,7 +85,7 @@ class EdgeBackgroundTests(unittest.TestCase):
                               ('corner connected to artwork',connected),('no opaque edges',transparent),
                               ('small edge artwork',edge_mark),('different corner color',different_corner)):
             with self.subTest(case=label):
-                with self.assertRaisesRegex(ValueError, 'ambiguous edge background'):
+                with self.assertRaisesRegex(ValueError, 'ambiguous background: .+; use --source-background COLOR or --mask FILE'):
                     app.edge_foreground(source,8)
 
     def test_radial_margin_and_pixel_preservation(self):
@@ -103,7 +103,7 @@ class EdgeBackgroundTests(unittest.TestCase):
 
     def test_explicit_tolerance_is_honored(self):
         source = fixture.make_tile(noise=True)
-        with self.assertRaisesRegex(ValueError,'ambiguous edge background'):
+        with self.assertRaisesRegex(ValueError,'ambiguous background: .+; use --source-background COLOR or --mask FILE'):
             app.edge_foreground(source,0)
         art,_,_ = app.edge_foreground(source,8)
         self.assertEqual(art.getchannel('A').tobytes(),self.expected_artwork(source).getchannel('A').tobytes())
