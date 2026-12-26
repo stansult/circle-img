@@ -195,7 +195,7 @@ def color(value):
 SVG_MIN_SIDE = 1024
 
 
-def load_svg(path, min_side=SVG_MIN_SIDE):
+def load_svg(path, min_side=SVG_MIN_SIDE, *, markup=None):
     """Render at intrinsic size, rerendering small vectors at the minimum size.
 
     Let the SVG engine resolve viewBox, CSS units and aspect ratio. The first
@@ -203,10 +203,13 @@ def load_svg(path, min_side=SVG_MIN_SIDE):
     its pixels are never upscaled. Explicit 96 dpi gives CSS physical units.
     """
     path = Path(path)
-    # Keep missing/unreadable files as ordinary filesystem errors.
-    with path.open('rb'):
-        pass
-    options = dict(svg_path=str(path), resources_dir=str(path.resolve().parent), dpi=96)
+    if markup is None:
+        # Keep missing/unreadable files as ordinary filesystem errors.
+        with path.open('rb'):
+            pass
+        options = dict(svg_path=str(path), resources_dir=str(path.resolve().parent), dpi=96)
+    else:
+        options = dict(svg_string=markup, dpi=96)
     try:
         data = resvg_py.svg_to_bytes(**options)
         with Image.open(io.BytesIO(data)) as initial:
@@ -714,11 +717,17 @@ def save_png(image, path, info, overwrite):
         metadata.add(b'sRGB', bytes([info['srgb']]))
     if 'gamma' in info:
         metadata.add(b'gAMA', round(info['gamma'] * 100000).to_bytes(4, 'big'))
-    fd, temporary = tempfile.mkstemp(prefix='.circle-img-', suffix='.png', dir=path.parent)
-    os.close(fd)
-    try:
+    with atomic_output(path, overwrite) as temporary:
         image.save(temporary, format='PNG', pnginfo=metadata,
                    icc_profile=info.get('icc_profile'), **({'dpi': info['dpi']} if 'dpi' in info else {}))
+
+
+@contextmanager
+def atomic_output(path, overwrite):
+    fd, temporary = tempfile.mkstemp(prefix='.circle-img-', suffix=path.suffix, dir=path.parent)
+    os.close(fd)
+    try:
+        yield Path(temporary)
         if overwrite:
             os.replace(temporary, path)
         else:
@@ -751,6 +760,10 @@ def parser(reporter=None):
     group.add_argument('--source-background', metavar='COLOR', help='explicit opaque source color to remove from the border; overrides automatic detection; exclusive with --mask and --background-layers 2')
     group.add_argument('--mask', type=Path, metavar='FILE', help='single-frame grayscale mask matching oriented raster or rendered SVG size; white retains, black removes, gray reduces original alpha; applies to every input')
     p.add_argument('--tolerance', type=int, help='maximum per-channel background difference, 0–255; default 8 for automatic detection, otherwise 0; nonzero values cannot be combined with --mask')
+    p.add_argument('--remove-text', action='store_true',
+                   help='extract a separate emblem from an SVG before circle fitting (outlined lettering is detected heuristically)')
+    p.add_argument('--keep-svg', action='store_true',
+                   help='also save the cropped vector emblem as <output-stem>.svg (requires --remove-text)')
     p.add_argument('--preview', action='store_true', help='also save <output-stem>-preview.png with a circular crop and transparent corners; main output stays square')
     p.add_argument('-O', '--overwrite', action='store_true', help='replace existing outputs (never the input or mask)')
     p.add_argument('-v', '--verbose', action='store_true',
@@ -780,6 +793,8 @@ def plan_outputs(args):
         destinations = [output]
         if args.preview:
             destinations.append(output.with_name(output.stem + '-preview.png'))
+        if args.keep_svg:
+            destinations.append(output.with_suffix('.svg'))
         for dest in destinations:
             if any(same_path(dest, path) for path in protected):
                 raise ValueError(f'{source}: output cannot replace the input or mask: {dest}')
@@ -806,7 +821,7 @@ def detect_artwork(image, mask, args, reporter):
     return artwork, detected_background
 
 
-def grow_svg(source, image, artwork, detected_background, args, reporter):
+def grow_svg(source, image, artwork, detected_background, args, reporter, *, markup=None):
     """Meet the output floor by rerendering vectors, keeping margin in output pixels.
 
     Background detection is repeated because antialiasing and fringe thresholds
@@ -821,7 +836,7 @@ def grow_svg(source, image, artwork, detected_background, args, reporter):
         target = max(current+1, math.ceil(current *
                      (args.min_size-2*args.margin)/(tight_side-2*args.margin)))
         with reporter.stage('Rerendering SVG for minimum size', 'Rerendered SVG'):
-            image, _ = load_svg(source, target)
+            image, _ = load_svg(source, target, markup=markup)
         reporter.detail(f'SVG rendered: {image.width} × {image.height}; '
                         f'target fitted minimum: {args.min_size}px')
         artwork, detected_background = detect_artwork(image, None, args, reporter)
@@ -840,8 +855,15 @@ def process_image(source, destinations, args, background, reporter):
             raise ValueError(f'output exists: {dest}; use --overwrite to replace it')
         if not dest.parent.is_dir():
             raise ValueError(f'output directory does not exist: {dest.parent}')
+    markup = None
+    if args.remove_text:
+        if source.suffix.lower() != '.svg':
+            raise ValueError('--remove-text requires SVG input')
+        from svg_emblem import extract_emblem
+        with reporter.stage('Extracting SVG emblem', 'Extracted SVG emblem'):
+            markup = extract_emblem(source, SVG_MIN_SIDE)
     with reporter.stage('Loading image', 'Loaded image'):
-        image, info = load_image(source)
+        image, info = load_image(source) if markup is None else load_svg(source, markup=markup)
         mask = None
         if args.mask:
             with Image.open(args.mask) as supplied:
@@ -853,7 +875,7 @@ def process_image(source, destinations, args, background, reporter):
     artwork, detected_background = detect_artwork(image, mask, args, reporter)
     if source.suffix.lower() == '.svg' and mask is None:
         image, artwork, detected_background = grow_svg(
-            source, image, artwork, detected_background, args, reporter)
+            source, image, artwork, detected_background, args, reporter, markup=markup)
     elif source.suffix.lower() == '.svg' and mask is not None:
         reporter.detail('SVG mask fixes rendering resolution; minimum size uses padding')
     automatic = background is None
@@ -876,6 +898,12 @@ def process_image(source, destinations, args, background, reporter):
         with reporter.stage('Creating and saving preview', 'Created and saved preview'):
             save_png(preview(result), destinations[1], info, args.overwrite)
         reporter.message(f'Saved preview {destinations[1]}; elapsed {reporter.monotonic()-started:.1f}s')
+    if args.keep_svg:
+        vector = destinations[-1]
+        with reporter.stage('Saving SVG emblem', 'Saved SVG emblem'):
+            with atomic_output(vector, args.overwrite) as temporary:
+                temporary.write_text(markup, encoding='utf-8')
+        reporter.message(f'Saved {vector}; elapsed {reporter.monotonic()-started:.1f}s')
 
 
 def main(argv=None):
@@ -884,6 +912,8 @@ def main(argv=None):
         args = parser(reporter).parse_args(argv)
         reporter.verbose = args.verbose
         try:
+            if args.keep_svg and not args.remove_text:
+                raise ValueError('--keep-svg requires --remove-text')
             if args.min_size < 0:
                 raise ValueError('min-size must be nonnegative')
             if args.tolerance is None:
@@ -906,6 +936,8 @@ def main(argv=None):
         reporter.detail(f'settings: {detection}; tolerance {args.tolerance}; output background {args.background if args.background is not None else "automatic"}; '
                         f'margin {args.margin}px; minimum side {args.min_size}px; '
                         f'preview {"on" if args.preview else "off"}; overwrite {"on" if args.overwrite else "off"}')
+        if args.remove_text:
+            reporter.detail(f'SVG text removal enabled; keep SVG {"on" if args.keep_svg else "off"}')
         failed = False
         for index, (source, destinations) in enumerate(plans, 1):
             reporter.message(f'processing: {source}')

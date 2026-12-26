@@ -18,6 +18,7 @@ python3 -m venv .venv
 
 ```bash
 ./circle-img.py -i logo.svg -o avatar.png
+./circle-img.py -i brand.svg --remove-text --keep-svg
 ./circle-img.py -i logo.png -o avatar.png --margin 12 --preview
 ./circle-img.py -i logo.png -o exports/  # existing folder: exports/logo.png
 ./circle-img.py -i ~/Desktop/*.png -o ~/Desktop/circle -O  # folder must exist
@@ -51,6 +52,8 @@ macOS and Linux platforms; no separate Cairo installation is needed.
 | `--source-background COLOR` | Explicit opaque source background color; overrides automatic detection. |
 | `--tolerance N` | Maximum difference in any RGB channel from source background, 0–255; default 8 for automatic detection, otherwise 0. Applies to explicit or inferred source color. Only 0 is allowed with a mask. |
 | `--mask FILE` | Single-frame grayscale mask matching oriented raster or rendered SVG dimensions: white retains, black removes, gray reduces original alpha proportionally. The same mask is applied to every input. Exclusive with source background. |
+| `--remove-text` | Extract a separate emblem from an SVG before fitting it to the circle. |
+| `--keep-svg` | Also save the cropped vector emblem as `<output-stem>.svg`. Requires `--remove-text`. |
 | `--preview` | Also save `<output-stem>-preview.png`, a circular-crop preview with transparent corners. |
 | `-O`, `--overwrite` | Replace existing output/preview files; input and mask are always protected. |
 | `-v`, `--verbose` | Timestamped settings, batch position, detection details, colors, geometry, and stage timings on stderr. |
@@ -87,6 +90,41 @@ animation are not run. Fonts must be available locally (convert text to paths
 for portable artwork); relative image references resolve beside the SVG.
 For predictable results, use self-contained SVGs with outlined text. Embedded
 raster images do not gain detail from rendering at a larger size.
+
+### Removing lettering from SVG logos
+
+For a logo with a separate symbol and company name, use `--remove-text`.
+The script crops the vector artwork in memory and saves a circle-ready PNG.
+Add `--keep-svg` for an editable copy of the emblem.
+
+```bash
+./circle-img.py -i brand.svg --remove-text
+# brand-circle.png
+
+./circle-img.py -i brand.svg --remove-text --keep-svg -o avatar.png --margin 20
+# avatar.png and avatar.svg
+```
+
+The SVG keeps the original shapes, colors and gradients. Its canvas fits the
+visible emblem, measured from a high-resolution render. Background removal,
+masks, margins and `--min-size` apply only to PNG processing. A bitmap mask
+must match the initial render of the cropped emblem. Use `--preview` to check
+the circular crop.
+
+Use self-contained SVGs with a transparent gap between the emblem and name.
+The script removes SVG text elements, including any text inside the emblem.
+For lettering converted to paths it looks for aligned letter shapes beside,
+above or below a compact symbol. This is a visual heuristic. Decorative shapes
+can resemble letters, and a single path combining the name and symbol cannot
+be split. Check the result before using it. If detection is uncertain, the
+script reports an error for that file. Embedded images, external image links,
+and raster inputs are unsupported in this mode.
+
+In a batch, the same flags apply to every file. With `-o exports/`, each
+`brand.svg` produces `exports/brand.png` and, with `--keep-svg`,
+`exports/brand.svg`. Choose a different folder or output stem if the saved
+SVG would replace the source, even with `-O`. Without `-o`, the saved vector
+is `brand-circle.svg`.
 
 ## Multiple images
 
@@ -315,8 +353,9 @@ directory for a PNG input is rejected because it would replace the source,
 even with `-O`.
 
 Existing files require `-O` or `--overwrite`; inputs and masks cannot be destinations,
-even through symlinks or hard links. Output and preview are separate writes; if
-preview writing fails after output succeeds, the output remains available.
+even through symlinks or hard links. The PNG, optional preview, and optional SVG
+are written separately in that order. If a later write fails, earlier successful
+outputs remain available.
 
 ## Development and verification
 
@@ -404,6 +443,12 @@ fixture and renderer, minimum and larger dimensions, aspect ratios, physical
 units, transparency, direct vector rendering, background layers, mixed-format
 batches, preview output, and invalid SVG errors. These tests run in the full
 suite and GitHub Actions. No company artwork is included.
+
+`tests/test_remove_text.py` checks the geometry and colors of the synthetic
+`tests/fixtures/emblem-wordmark.svg` and exercises live and outlined lettering,
+ambiguous artwork, transforms, clipping, gradients, batch errors, and file
+protection. It compares the one-step PNG against a separate run using the
+saved vector, including a larger render for `--min-size`.
 
 `tests/test_svg_min_size.py` checks SVG enlargement after background removal,
 fixed pixel margins, circle clearance, preview dimensions, no downscaling, and

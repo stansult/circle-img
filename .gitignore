@@ -2,6 +2,7 @@
 __pycache__/
 *.pyc
 *-circle.png
+*-circle.svg
 *-circle-preview.png
 *-contact.png
 *-contact-preview.png
