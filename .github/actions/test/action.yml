@@ -1,0 +1,23 @@
+name: Run circle-img tests
+description: Install dependencies, run the complete suite, and verify direct CLI execution
+inputs:
+  python:
+    description: Python version to install
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v6
+      with:
+        python-version: ${{ inputs.python }}
+    - name: Install dependencies
+      shell: bash
+      run: |
+        python -m venv .venv
+        .venv/bin/python -m pip install -r requirements.txt
+    - name: Run complete test suite
+      shell: bash
+      run: .venv/bin/python -m unittest discover -s tests -v
+    - name: Verify direct CLI execution
+      shell: bash
+      run: ./circle-img.py -i tests/fixtures/blue-ribbons.png --margin 12 --preview

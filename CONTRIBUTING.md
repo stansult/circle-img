@@ -10,11 +10,19 @@ Run the complete suite before pushing unless the Markdown-only exception below a
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-GitHub Actions applies the same exception to pushes to `main` and pull requests.
-The full suite runs with
-Python 3.11 and 3.15 on Linux and Python 3.15 on macOS. Each job creates the
-documented `.venv` and also checks direct CLI execution with the sample image.
-The [Tests workflow](.github/workflows/tests.yml) always runs the full suite when started manually.
+The [Tests workflow](.github/workflows/tests.yml) runs on Ubuntu with Python
+3.11 and 3.15 for pushes to `main` and pull requests. The Markdown-only
+exception below applies to both. Starting this workflow manually always runs
+the full Ubuntu suite.
+
+[Daily macOS tests](.github/workflows/macos.yml) are scheduled for 09:17 UTC
+every day on the latest commit of the default branch. They run the full suite
+on `macos-latest` with Python 3.15, including on days with only documentation
+changes. A macOS runner delay or failure affects only this separate workflow.
+
+Both workflows use the [same test steps](.github/actions/test/action.yml) to
+create `.venv`, install dependencies, run the suite, and check direct CLI
+execution with the sample image.
 
 ### Markdown-only exception
 

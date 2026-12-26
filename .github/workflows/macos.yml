@@ -1,0 +1,19 @@
+name: Daily macOS tests
+
+on:
+  schedule:
+    - cron: '17 9 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: macos-latest / Python 3.15
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/test
+        with:
+          python: '3.15'

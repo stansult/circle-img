@@ -43,18 +43,8 @@ jobs:
             python: '3.11'
           - os: ubuntu-latest
             python: '3.15'
-          - os: macos-latest
-            python: '3.15'
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: ./.github/actions/test
         with:
-          python-version: ${{ matrix.python }}
-      - name: Install dependencies
-        run: |
-          python -m venv .venv
-          .venv/bin/python -m pip install -r requirements.txt
-      - name: Run complete test suite
-        run: .venv/bin/python -m unittest discover -s tests -v
-      - name: Verify direct CLI execution
-        run: ./circle-img.py -i tests/fixtures/blue-ribbons.png --margin 12 --preview
+          python: ${{ matrix.python }}
