@@ -1,4 +1,4 @@
-"""Behavior checks based on README's geometry, background, and CLI contracts."""
+"""Check the geometry, background, and CLI behavior documented in docs/usage.md."""
 import importlib.util
 import math
 from pathlib import Path

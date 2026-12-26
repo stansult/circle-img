@@ -744,7 +744,7 @@ def parser(reporter=None):
                f'SVG inputs render at least {SVG_MIN_SIDE}px on the longer side, preserving proportions and larger sizes; --min-size can increase SVG rendering further. '
                f'Interactive stderr shows progress, with elapsed time from {Reporter.ELAPSED_DELAY:g}s; '
                f'completion durations appear from {Reporter.DURATION_THRESHOLD:g}s. '
-               'Redirected output has no animation. See README.md for detection limits and examples.')
+               'Redirected output has no animation. See docs/usage.md for detection limits and README.md for examples.')
     p.add_argument('-i', '--input', type=Path, nargs='+', action='extend', required=True,
                    metavar='FILE', help='one or more raster or SVG images; accepts shell-expanded wildcards; repeatable')
     p.add_argument('-o', '--output', type=Path, metavar='FILE|DIR',
