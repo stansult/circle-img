@@ -10,7 +10,28 @@ permissions:
   contents: read
 
 jobs:
+  scope:
+    name: Check changes
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.check.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: check
+        name: Select suite and verify documentation-only changes
+        env:
+          REVISIONS: >-
+            ${{ github.event_name == 'pull_request' &&
+                format('{0}...{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) ||
+                github.event_name == 'push' && format('{0}..{1}', github.event.before, github.sha) || '' }}
+        run: python3 scripts/check_docs.py --ci
+
   tests:
+    needs: scope
+    if: needs.scope.outputs.docs_only != 'true'
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10

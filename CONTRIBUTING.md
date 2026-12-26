@@ -4,16 +4,40 @@ Follow the [installation instructions](README.md#install-and-run) first. Run all
 
 ## Running tests
 
-Run the complete suite:
+Run the complete suite before pushing unless the Markdown-only exception below applies.
 
 ```bash
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs this suite on pushes to `main` and pull requests, using
+GitHub Actions applies the same exception to pushes to `main` and pull requests.
+The full suite runs with
 Python 3.11 and 3.15 on Linux and Python 3.15 on macOS. Each job creates the
 documented `.venv` and also checks direct CLI execution with the sample image.
-The [Tests workflow](.github/workflows/tests.yml) can also be started manually.
+The [Tests workflow](.github/workflows/tests.yml) always runs the full suite when started manually.
+
+### Markdown-only exception
+
+You may skip the full suite only when every changed path is one of
+`README.md`, `CONTRIBUTING.md`, or `docs/usage.md` and all changes are ordinary
+documentation. Markdown used by automation or artifact generation always
+requires the full suite. Remove a file from `DOCUMENTS` in
+[`scripts/check_docs.py`](scripts/check_docs.py) before using it that way.
+
+1. Review the full diff and confirm all changed paths qualify. Include new
+   files and both sides of renames. For staged changes, use
+   `git diff --cached --no-renames`.
+2. Run `git diff --check` and `git diff --cached --check` before committing.
+3. Run `python3 scripts/check_docs.py` to verify local links, images, and
+   heading anchors. Check any link formats outside the script's inline
+   Markdown support manually.
+4. Review the rendered wording, tables, examples, and navigation.
+
+The **Check changes** job compares the entire push or pull request. For
+qualifying changes it checks whitespace and local links, then skips the
+Python matrix and CLI smoke test. Mixed changes, unknown paths, empty diffs,
+and unavailable comparison history run the full suite. Rendered review
+remains a contributor responsibility.
 
 ## Coverage and fixtures
 
