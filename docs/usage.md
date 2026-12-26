@@ -286,11 +286,12 @@ durations start at 10 seconds. These shared thresholds are defined once in
 `Reporter.ELAPSED_DELAY` and `Reporter.DURATION_THRESHOLD`, so every processing
 stage uses the same behavior without extra command-line options.
 
-Use `-v` / `--verbose` for permanent diagnostics as processing happens:
+Use `-v` or `--verbose` to see diagnostics in the terminal. The second example
+saves the diagnostics to `details.log` and writes a separate PNG.
 
 ```bash
-./circle-img.py -i colored-circle.png --background-layers 2 -v
-./circle-img.py -i colored-circle.png --background-layers 2 -v 2>details.log
+./circle-img.py -i colored-circle.png --background-layers 2 -v -o verbose.png
+./circle-img.py -i colored-circle.png --background-layers 2 -v -o logged.png 2>details.log
 ```
 
 Verbose stderr reports resolved settings, file position in a batch, stage starts
@@ -321,7 +322,7 @@ leave an already saved main output, which is reported separately.
 | `--remove-text` | Extract a separate emblem from an SVG before fitting it to the circle. |
 | `--keep-svg` | Also save the cropped vector emblem as `<output-stem>.svg`. Requires `--remove-text`. |
 | `--preview` | Also save `<output-stem>-preview.png`, a circular-crop preview with transparent corners. |
-| `-O`, `--overwrite` | Replace existing output/preview files; input and mask are always protected. |
+| `-O`, `--overwrite` | Replace existing PNGs, previews, and SVG emblems. Inputs and masks are always protected. |
 | `-v`, `--verbose` | Timestamped settings, batch position, detection details, colors, geometry, and stage timings on stderr. |
 | `-h`, `--help` | Show CLI help. |
 

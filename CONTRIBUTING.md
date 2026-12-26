@@ -139,10 +139,10 @@ tight fitting independently of the default output floor.
 
 ### Progress reporting
 
-[Progress reporting](docs/usage.md#timestamps-progress-and-verbose-output) follows the same date/time and verbose-stream convention as pdf-slim.
-Keep timestamp formatting, stream separation, and documented terminal behavior
-consistent when changing reporting; preserve tests for same-day completion,
-midnight rollover, live updates, and redirected output.
+Keep timestamp formatting, stream separation, and terminal behavior consistent
+with the [progress reporting guide](docs/usage.md#timestamps-progress-and-verbose-output).
+Preserve tests for same-day completion, midnight rollover, live updates, and
+redirected output.
 
 `tests/test_reporting.py` uses independently verified clock and terminal helpers
 to check fixed start timestamps, completion timestamps, midnight rollover,
