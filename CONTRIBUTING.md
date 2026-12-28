@@ -15,10 +15,15 @@ The [Tests workflow](.github/workflows/tests.yml) runs on Ubuntu with Python
 exception below applies to both. Starting this workflow manually always runs
 the full Ubuntu suite.
 
-[Daily macOS tests](.github/workflows/macos.yml) are scheduled for 09:17 UTC
-every day on the latest commit of the default branch. They run the full suite
-on `macos-latest` with Python 3.15, including on days with only documentation
-changes. A macOS runner delay or failure affects only this separate workflow.
+[Daily macOS tests](.github/workflows/macos.yml) start at 09:17 UTC with a
+short Ubuntu check. It compares the default branch commit with the last
+successful scheduled run. If they match, GitHub shows a successful check
+and skips the macOS job. Any new commit, including a documentation update,
+triggers the full suite on `macos-latest` with Python 3.15 at the next check.
+
+The suite also runs when there is no successful run or GitHub history is
+unavailable. Failed or cancelled runs leave the commit eligible for a retry
+the next day. A macOS runner delay or failure affects only this workflow.
 
 Both workflows use the [same test steps](.github/actions/test/action.yml) to
 create `.venv`, install dependencies, run the suite, and check direct CLI

@@ -8,7 +8,34 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Check for updates
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      unchanged: ${{ steps.compare.outputs.unchanged }}
+    steps:
+      - id: compare
+        name: Compare with the last successful scheduled run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/macos.yml/runs"
+          if ! previous=$(gh api "$endpoint?event=schedule&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // empty'); then
+            echo "::warning::Could not read workflow history. Running macOS tests."
+          elif [[ "$previous" == "$GITHUB_SHA" ]]; then
+            echo "Skipping macOS tests. $GITHUB_SHA already passed."
+            echo "unchanged=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Running macOS tests for $GITHUB_SHA."
+          fi
+
   tests:
+    needs: changes
+    if: needs.changes.outputs.unchanged != 'true'
     name: macos-latest / Python 3.15
     runs-on: macos-latest
     timeout-minutes: 10
