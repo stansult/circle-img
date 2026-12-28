@@ -133,7 +133,11 @@ suite and GitHub Actions. No company artwork is included.
 `tests/fixtures/emblem-wordmark.svg` and exercises live and outlined lettering,
 ambiguous artwork, transforms, clipping, gradients, batch errors, and file
 protection. It compares the one-step PNG against a separate run using the
-saved vector, including a larger render for `--min-size`.
+saved vector, including a larger render for `--min-size`. The synthetic
+`tests/fixtures/connected-wordmark.svg` has a two-part emblem and touching
+letters in one path. Tests verify the continuous baseline, compare extracted
+artwork with the original emblem, and check that bars and repeated patterns
+remain ambiguous.
 
 `tests/test_svg_min_size.py` checks SVG enlargement after background removal,
 fixed pixel margins, circle clearance, preview dimensions, no downscaling, and

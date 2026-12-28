@@ -61,11 +61,37 @@ def lettering(alpha, boxes):
     return True
 
 
+def connected_lettering(alpha, box):
+    """Look for varied strokes within a single continuous word outline."""
+    block = alpha.crop(box)
+    w, h = block.size
+    # Only reconsider wide paths with no full-height gaps. A tiny rendering
+    # cannot provide enough independent horizontal samples.
+    if h < 10 or w < 2.5*h or not all(block.getprojection()[0]):
+        return False
+
+    counts = []
+    for i in range(1, 10):
+        y = h*i//10
+        strokes = spans(block.crop((0,y,w,y+1)).getprojection()[0])
+        # Ignore sparse tips and descenders. Require detail across the word.
+        if len(strokes) < 4 or strokes[-1][1]-strokes[0][0] < .7*w:
+            continue
+        # Regularly spaced teeth or repeated cutouts can resemble strokes.
+        starts = [left for left, _ in strokes]
+        spacing = [b-a for a,b in zip(starts, starts[1:])]
+        if max(spacing)-min(spacing) >= .15*h:
+            counts.append(len(strokes))
+    # Letter joins and enclosed spaces change the number of strokes by height.
+    return len(counts) >= 4 and len(set(counts)) >= 2
+
+
 def find_mark(alpha, boxes, live):
     """Try both sides of each clear gap. Accept only one distinct partition."""
     if not boxes:
         raise ValueError(AMBIGUOUS)
     choices = set()
+    connected_candidates = []
     for axis in (0,1):
         ordered = sorted(boxes, key=lambda e: boxes[e][axis])
         end = 0
@@ -94,12 +120,18 @@ def find_mark(alpha, boxes, live):
                     continue
                 if lettering(alpha, letters):
                     choices.add(frozenset(mark))
+                elif len(word) == 1:
+                    connected_candidates.append((mark, letters[0]))
     if live and not choices:
         # With real text removed, a compact residual mark can stand alone.
         # A wide residual may still include a name converted to outlines.
         l,t,r,b = bounds(list(boxes.values()))
         if r-l <= 1.85*(b-t):
             return set(boxes)
+    # Preserve all decisions from the stronger tests, including ambiguity.
+    if not choices:
+        choices = {frozenset(mark) for mark, box in connected_candidates
+                   if connected_lettering(alpha, box)}
     if len(choices) != 1:
         raise ValueError(AMBIGUOUS)
     return choices.pop()

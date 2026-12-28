@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="80" viewBox="0 0 256 80" fill="#116957">
+  <path d="M8 8H72V24H24V72H8Z"/>
+  <circle cx="50" cy="50" r="22"/>
+  <!-- Stylized 'bloom' with a shared baseline. -->
+  <path fill-rule="evenodd" d="
+    M88 56V16H96V26H108Q116 26 116 34V50H120V16H128V50H132V36
+    Q132 26 142 26H152Q162 26 162 36V50H166V36Q166 26 176 26
+    H186Q196 26 196 36V50H200V26H232Q240 26 240 34V56Z
+    M96 34H108V48H96Z M140 34H154V48H140Z M174 34H188V48H174Z
+    M208 34H216V50H208Z M224 34H232V50H224Z"/>
+</svg>

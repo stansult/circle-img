@@ -12,6 +12,7 @@ import resvg_py
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / 'tests/fixtures/emblem-wordmark.svg'
+CONNECTED = ROOT / 'tests/fixtures/connected-wordmark.svg'
 LIVE = '<circle fill="#884422" cx="40" cy="40" r="30"/><text x="90" y="50">Sample</text>'
 STACKED = ('<path d="M10 90H30V96H23V114H17V96H10Z '
            'M40 90H60V96H53V114H47V96H40Z M70 90H90V96H83V114H77V96H70Z"/>'
@@ -54,6 +55,55 @@ class EmblemTests(unittest.TestCase):
         self.assertGreater(image.getpixel((60,12))[1], image.getpixel((20,12))[1])
         self.assertEqual(raster(self.svg('stack.svg',STACKED,'0 0 100 120'),100).getbbox(),
                          (10,10,90,114))
+
+    def test_connected_wordmark(self):
+        # Independently check the two-part emblem, clear gap and continuous word.
+        image = raster(CONNECTED, 256)
+        self.assertEqual(image.size, (256, 80))
+        self.assertEqual(image.crop((0,0,88,80)).getbbox(), (8,8,72,72))
+        self.assertIsNone(image.crop((72,0,88,80)).getbbox())
+        word = image.crop((88,16,240,56)).getchannel('A')
+        self.assertEqual(word.getbbox(), (0,0,152,40))
+        self.assertTrue(all(word.getprojection()[0]))
+        self.assertEqual(word.crop((0,36,152,40)).getextrema(), (255,255))
+        root = ET.parse(CONNECTED).getroot()
+        self.assertEqual([e.tag.split('}')[-1] for e in root], ['path','circle','path'])
+        self.assertEqual(image.getpixel((50,50)), (17,105,87,255))
+
+        self.cli('-i', CONNECTED, '-o', 'symbol.png', '--remove-text', '--keep-svg',
+                 '-b', 'transparent')
+        vector = self.folder/'symbol.svg'
+        self.assertEqual(raster(vector, 64).tobytes(), image.crop((8,8,72,72)).tobytes())
+        self.assertEqual(len(ET.parse(vector).findall('.//{*}path')), 1)
+        with Image.open(self.folder/'symbol.png') as png:
+            expected = raster(vector, 1024)
+            actual = png.crop(png.getbbox())
+            self.assertEqual(actual.size, expected.size)
+            self.assertEqual(actual.tobytes(), expected.tobytes())
+
+    def test_connected_decorations_are_not_lettering(self):
+        # Each decoration is one wide path, clearly separated from a compact mark.
+        bar = 'M88 20H240V60H88Z'
+        # Irregular spacing alone and changing stroke count alone are insufficient.
+        comb = 'M88 52H240V60H88Z ' + ' '.join(
+            f'M{x} 52V20h8v32Z' for x in (88,108,120,136,164,178,196,220,232))
+        steps = 'M88 52H240V60H88Z ' + ' '.join(
+            f'M{x} 52V{y}h8V52Z' for x,y in zip(range(88,240,18), (20,)*7+(30,40)))
+        chain = 'M88 20H238V60H88Z ' + ' '.join(
+            f'M{x} 28h14v24h-14Z' for x in range(96,238,30))
+        sources = []
+        for name, path in [('bar',bar), ('comb',comb), ('steps',steps), ('chain',chain)]:
+            source = self.svg(name+'.svg', '<circle cx="40" cy="40" r="32"/>'
+                              f'<path fill-rule="evenodd" d="{path}"/>', '0 0 256 80')
+            shape = raster(source, 256).crop((88,20,240,60))
+            self.assertEqual(shape.getbbox(), (0,0,150 if name == 'chain' else 152,40))
+            self.assertTrue(all(shape.crop(shape.getbbox()).getprojection()[0]))
+            sources.append(source)
+        run = self.cli('-i', *sources, '--remove-text', '--keep-svg', success=False)
+        for source in sources:
+            self.assertIn(f'{source}: cannot separate', run.stderr)
+            for suffix in ('-circle.png', '-circle.svg'):
+                self.assertFalse((self.folder/(source.stem+suffix)).exists())
 
     def test_outlines_and_kept_vector(self):
         self.cli('-i',self.logo,'--remove-text','--keep-svg','--preview','--margin',12,

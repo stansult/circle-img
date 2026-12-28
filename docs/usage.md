@@ -149,12 +149,17 @@ the circular crop.
 
 Use self-contained SVGs with a transparent gap between the emblem and name.
 The script removes SVG text elements, including any text inside the emblem.
-For lettering converted to paths it looks for aligned letter shapes beside,
-above or below a compact symbol. This is a visual heuristic. Decorative shapes
-can resemble letters, and a single path combining the name and symbol cannot
-be split. Check the result before using it. If detection is uncertain, the
-script reports an error for that file. Embedded images, external image links,
-and raster inputs are unsupported in this mode.
+For lettering converted to paths, it looks for aligned letter shapes beside,
+above or below a compact symbol. Touching letters can also be recognized
+when the word occupies a single wide path separate from the emblem. The
+script checks how the number and spacing of strokes vary across horizontal
+slices of the word.
+
+Check the result before using it. Decorative patterns can resemble lettering,
+and short or very regular words may go unrecognized. A single path combining
+the name and symbol cannot be split. If detection is uncertain, the script
+reports an error for that file. Embedded images, external image links, and
+raster inputs are unsupported in this mode.
 
 In a batch, the same flags apply to every file. With `-o exports/`, each
 `brand.svg` produces `exports/brand.png` and, with `--keep-svg`,
