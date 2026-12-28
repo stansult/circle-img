@@ -796,7 +796,18 @@ def plan_outputs(args):
         if args.keep_svg:
             destinations.append(output.with_suffix('.svg'))
         for dest in destinations:
-            if any(same_path(dest, path) for path in protected):
+            conflict = next((path for path in protected if same_path(dest, path)), None)
+            if conflict is not None:
+                if dest.suffix == '.svg':
+                    kind = 'mask' if conflict == args.mask else 'input'
+                    hint = 'choose a different output folder with -o'
+                    if len(args.input) == 1:
+                        example = output.with_name(output.stem + '-icon.png')
+                        if not example.exists() and not example.with_suffix('.svg').exists():
+                            hint = f'use -o {shlex.quote(str(example))}'
+                    raise ValueError(
+                        f'--keep-svg cannot replace the {kind} {conflict} with the extracted emblem. '
+                        f'To save both files, {hint}. For PNG only, omit --keep-svg.')
                 raise ValueError(f'{source}: output cannot replace the input or mask: {dest}')
             for previous, owner in claimed:
                 # Reject case-only differences too, for portable batch naming.

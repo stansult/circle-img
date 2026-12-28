@@ -150,7 +150,13 @@ class EmblemTests(unittest.TestCase):
     def test_options_and_protection(self):
         self.assertIn('requires --remove-text',self.cli('-i',self.logo,'--keep-svg',success=False).stderr)
         flags = ['--remove-text','--keep-svg']
-        self.assertIn('cannot replace',self.cli('-i',self.logo,*flags,'-o','logo.png','-O',success=False).stderr)
+        error = self.cli('-i',self.logo,*flags,'-o','logo.png','-O',success=False).stderr
+        self.assertIn('--keep-svg cannot replace the input', error)
+        self.assertIn('logo.svg', error)
+        self.assertIn('-o logo-icon.png', error)
+        self.assertIn('omit --keep-svg', error)
+        self.assertFalse((self.folder/'logo.png').exists())
+        self.assertEqual(self.logo.read_bytes(), FIXTURE.read_bytes())
         saved = self.folder/'custom.svg'
         saved.write_text('keep')
         self.assertIn('output exists',self.cli('-i',self.logo,*flags,'-o','custom.png',success=False).stderr)

@@ -158,9 +158,12 @@ and raster inputs are unsupported in this mode.
 
 In a batch, the same flags apply to every file. With `-o exports/`, each
 `brand.svg` produces `exports/brand.png` and, with `--keep-svg`,
-`exports/brand.svg`. Choose a different folder or output stem if the saved
-SVG would replace the source, even with `-O`. Without `-o`, the saved vector
-is `brand-circle.svg`.
+`exports/brand.svg`. Without `-o`, the saved vector is `brand-circle.svg`.
+
+If you use `-i brand.svg -o brand.png` with `--remove-text --keep-svg`,
+the extracted emblem would overwrite `brand.svg`. The command stops before
+writing either file, even with `-O`. Use `-o brand-icon.png` to save both
+`brand-icon.png` and `brand-icon.svg`, or omit `--keep-svg` for PNG only.
 
 ## Geometry and quality
 
